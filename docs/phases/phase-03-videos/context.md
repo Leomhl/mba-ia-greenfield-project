@@ -3,7 +3,7 @@ kind: phase
 name: phase-03-videos
 sources_mtime:
   docs/project-plan.md: "2026-12-25T18:13:26-03:00"
-  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-25T18:29:42-03:00"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-25T18:38:05-03:00"
   docs/decisions/technical-decisions-openapi-docs-nestjs.md: "2026-12-25T18:14:48-03:00"
   docs/phases/phase-01-configuracao-base/context.md: "2026-12-25T18:14:48-03:00"
   docs/phases/phase-02-auth/context.md: "2026-12-25T18:14:48-03:00"
@@ -48,14 +48,14 @@ sources_mtime:
 
 | Ref | Source | Scope | Topic | Status | Decision | Libraries |
 |-----|--------|-------|-------|--------|----------|-----------|
-| phase-03-videos/TD-01 | phase | Backend | Job Queue Technology | pending | — | — |
-| phase-03-videos/TD-02 | phase | Cross-layer | Upload Strategy for Files up to 10 GB | pending | — | — |
-| phase-03-videos/TD-03 | phase | Backend | Object Storage Organisation and Endpoints | pending | — | — |
-| phase-03-videos/TD-04 | phase | Backend | Worker Execution Model | pending | — | — |
-| phase-03-videos/TD-05 | phase | Backend | Metadata and Thumbnail Extraction | pending | — | — |
-| phase-03-videos/TD-06 | phase | Backend | Status Lifecycle, Retry and Failure Handling | pending | — | — |
-| phase-03-videos/TD-07 | phase | Cross-layer | Unique Video URL | pending | — | — |
-| phase-03-videos/TD-08 | phase | Cross-layer | Streaming and Download Delivery | pending | — | — |
+| phase-03-videos/TD-01 | phase | Backend | Job Queue Technology | decided | A (BullMQ + Redis) | @nestjs/bullmq@^11.0.5, bullmq@^6.9.2, ioredis@^5.11.1 |
+| phase-03-videos/TD-02 | phase | Cross-layer | Upload Strategy for Files up to 10 GB | decided | A (Presigned S3 multipart upload, driven by the API) | @aws-sdk/client-s3@^3.1197.0, @aws-sdk/s3-request-presigner@^3.1197.0 |
+| phase-03-videos/TD-03 | phase | Backend | Object Storage Organisation and Endpoints | decided | A (One private bucket, separate internal and public endpoints) | @aws-sdk/client-s3@^3.1197.0, @aws-sdk/s3-request-presigner@^3.1197.0 |
+| phase-03-videos/TD-04 | phase | Backend | Worker Execution Model | decided | A (Same codebase, second entrypoint, own container) | — |
+| phase-03-videos/TD-05 | phase | Backend | Metadata and Thumbnail Extraction | decided | A (Call `ffprobe` and `ffmpeg` directly over a presigned URL) | — (system binaries ffmpeg and ffprobe from Debian 12, version 5.1) |
+| phase-03-videos/TD-06 | phase | Backend | Status Lifecycle, Retry and Failure Handling | decided | A (Status column with conditional updates, queue retries and a reconciliation job) | bullmq@^6.9.2 |
+| phase-03-videos/TD-07 | phase | Cross-layer | Unique Video URL | decided | A (Random 11-character identifier) | — |
+| phase-03-videos/TD-08 | phase | Cross-layer | Streaming and Download Delivery | decided | A (Stable API route that redirects to a presigned GET URL) | @aws-sdk/s3-request-presigner@^3.1197.0 |
 | openapi-docs-nestjs/TD-01 | ad-hoc | Backend | OpenAPI Documentation Tooling | decided | A (@nestjs/swagger + CLI plugin) | @nestjs/swagger@^11.4.2 |
 | openapi-docs-nestjs/TD-02 | ad-hoc | Cross-layer | OpenAPI Spec Artifact Strategy | decided | C (Runtime UI + openapi.json exportado) | — |
 | openapi-docs-nestjs/TD-03 | ad-hoc | Backend | Production Exposure Policy for Swagger UI | decided | B (Apenas em dev/staging via env flag) | — |
@@ -85,23 +85,31 @@ _Source files:_
 
 **Recommendation:** BullMQ + Redis — It is the only option that brings retry, backoff, deduplication and crash recovery ready to use with a first-party NestJS module, and it keeps the queue as its own container, as the diagram draws it. Its one real weakness, the publish outside the database transaction, is handled in TD-06 with a periodic reconciliation. The Redis cost is one small container.
 
-**Libraries:** —
+**Note:** `ioredis` is declared by the project because BullMQ 6 turned it into an optional peer dependency. Queue keys carry a configurable prefix (`QUEUE_PREFIX`), so the tests never share a queue with the live worker.
+
+**Libraries:** `@nestjs/bullmq@^11.0.5`, `bullmq@^6.9.2`, `ioredis@^5.11.1`
 
 ### phase-03-videos/TD-02
 
 **Recommendation:** presigned multipart driven by the API — It is the only option that reaches 10 GB with no file traffic in the API and with resume. The limit is 10 GiB (10,737,418,240 bytes) and is applied three times: the declared size is validated when the draft is created, each part URL only accepts its exact length, and completion checks the stored parts and the final object size. The part size is configurable, 64 MiB by default (160 parts for the largest file), and is stored per video so that a configuration change does not break uploads in progress.
 
-**Libraries:** —
+**Note:** "10GB" is read as 10 GiB, the larger reading, so a file of 10 decimal gigabytes is also accepted.
+
+**Libraries:** `@aws-sdk/client-s3@^3.1197.0`, `@aws-sdk/s3-request-presigner@^3.1197.0`
 
 ### phase-03-videos/TD-03
 
 **Recommendation:** one private bucket, two endpoints — It solves the signed-host problem in configuration, without touching client machines, and keeps every file private for the visibility rules of Phase 04. The original file name is never part of a key, so no user input reaches the storage path.
 
-**Libraries:** —
+**Note:** MinIO no longer distributes its community images: `minio/minio` and `quay.io/minio/minio` could not be pulled on 2026-12-25. Compose uses the maintained fork `pgsty/minio`, with a pinned tag. `S3_PUBLIC_ENDPOINT` is the only address allowed to be `localhost`, because it is meant for clients outside the Compose network.
+
+**Libraries:** `@aws-sdk/client-s3@^3.1197.0`, `@aws-sdk/s3-request-presigner@^3.1197.0`
 
 ### phase-03-videos/TD-04
 
 **Recommendation:** same codebase, own container — It isolates the load, follows the diagram and keeps one definition of the `videos` table.
+
+**Note:** FFmpeg is installed in `Dockerfile.dev`, shared by the API and the worker, because the worker tests run inside `nestjs-api`. The worker waits for `npm install` to finish on a fresh clone.
 
 **Libraries:** —
 
@@ -109,13 +117,15 @@ _Source files:_
 
 **Recommendation:** direct calls over a presigned URL — Processing time stops depending on file size in the common case and the worker needs no large disk. The frame is taken at 10% of the duration, which avoids black opening frames, and scaled to at most 1280 pixels wide. A file with no video stream or that `ffprobe` cannot read is a permanent failure (TD-06). WebM files recorded by browsers may carry no duration in the header; for those the worker reads the packets once, without decoding, to measure it.
 
-**Libraries:** —
+**Note:** Accepted types: `video/mp4`, `video/quicktime`, `video/webm`, `video/x-matroska` and `video/x-msvideo`.
+
+**Libraries:** — (system binaries `ffmpeg` and `ffprobe` from Debian 12, version 5.1)
 
 ### phase-03-videos/TD-06
 
 **Recommendation:** conditional updates, retries, reconciliation — It covers the four failures with the tools already chosen in TD-01. The outbox gives the same final guarantee at a higher cost. `error` is final in this phase: the owner sees the reason and uploads again, as a new video.
 
-**Libraries:** —
+**Libraries:** `bullmq@^6.9.2`
 
 ### phase-03-videos/TD-07
 
@@ -127,7 +137,9 @@ _Source files:_
 
 **Recommendation:** redirect to a presigned URL — It gives real `206` streaming with no load on the API and follows the diagram. URLs last six hours, enough for a long session, because a player keeps using the redirected address for later ranges. Browser playback depends on the codec of the original file.
 
-**Libraries:** —
+**Note:** Until Phase 04 adds visibility, a `ready` video is available to anyone who has its URL. Any other status answers 404 on the public routes.
+
+**Libraries:** `@aws-sdk/s3-request-presigner@^3.1197.0`
 
 ### openapi-docs-nestjs/TD-01
 

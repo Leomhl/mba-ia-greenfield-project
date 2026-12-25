@@ -1,7 +1,7 @@
 ---
 scope_type: phase
 related_phases: [3]
-status: pending
+status: decided
 date: 2026-12-25
 scope_description: "Backend foundation for video upload and processing: job queue technology, direct-to-storage multipart upload with an enforced 10 GB limit, object storage organisation and endpoints, worker execution model, metadata and thumbnail extraction, status lifecycle with failure handling, unique video URL, and streaming/download delivery."
 ---
@@ -44,7 +44,11 @@ _Fixed inputs (not open decisions):_ the object storage is S3-compatible, MinIO 
 
 **Recommendation:** **Option A (BullMQ + Redis)** — It is the only option that brings retry, backoff, deduplication and crash recovery ready to use with a first-party NestJS module, and it keeps the queue as its own container, as the diagram draws it. Its one real weakness, the publish outside the database transaction, is handled in TD-06 with a periodic reconciliation. The Redis cost is one small container.
 
-**Decision:** _[pending]_
+**Decision:** A (BullMQ + Redis)
+
+**Libraries:** `@nestjs/bullmq@^11.0.5`, `bullmq@^6.9.2`, `ioredis@^5.11.1`
+
+**Note:** `ioredis` is declared by the project because BullMQ 6 turned it into an optional peer dependency. Queue keys carry a configurable prefix (`QUEUE_PREFIX`), so the tests never share a queue with the live worker.
 
 ---
 
@@ -75,7 +79,11 @@ _Fixed inputs (not open decisions):_ the object storage is S3-compatible, MinIO 
 
 **Recommendation:** **Option A (presigned multipart driven by the API)** — It is the only option that reaches 10 GB with no file traffic in the API and with resume. The limit is 10 GiB (10,737,418,240 bytes) and is applied three times: the declared size is validated when the draft is created, each part URL only accepts its exact length, and completion checks the stored parts and the final object size. The part size is configurable, 64 MiB by default (160 parts for the largest file), and is stored per video so that a configuration change does not break uploads in progress.
 
-**Decision:** _[pending]_
+**Decision:** A (Presigned S3 multipart upload, driven by the API)
+
+**Libraries:** `@aws-sdk/client-s3@^3.1197.0`, `@aws-sdk/s3-request-presigner@^3.1197.0`
+
+**Note:** "10GB" is read as 10 GiB, the larger reading, so a file of 10 decimal gigabytes is also accepted.
 
 ---
 
@@ -106,7 +114,11 @@ _Fixed inputs (not open decisions):_ the object storage is S3-compatible, MinIO 
 
 **Recommendation:** **Option A (one private bucket, two endpoints)** — It solves the signed-host problem in configuration, without touching client machines, and keeps every file private for the visibility rules of Phase 04. The original file name is never part of a key, so no user input reaches the storage path.
 
-**Decision:** _[pending]_
+**Decision:** A (One private bucket, separate internal and public endpoints)
+
+**Libraries:** `@aws-sdk/client-s3@^3.1197.0`, `@aws-sdk/s3-request-presigner@^3.1197.0`
+
+**Note:** MinIO no longer distributes its community images: `minio/minio` and `quay.io/minio/minio` could not be pulled on 2026-12-25. Compose uses the maintained fork `pgsty/minio`, with a pinned tag. `S3_PUBLIC_ENDPOINT` is the only address allowed to be `localhost`, because it is meant for clients outside the Compose network.
 
 ---
 
@@ -137,7 +149,11 @@ _Fixed inputs (not open decisions):_ the object storage is S3-compatible, MinIO 
 
 **Recommendation:** **Option A (same codebase, own container)** — It isolates the load, follows the diagram and keeps one definition of the `videos` table.
 
-**Decision:** _[pending]_
+**Decision:** A (Same codebase, second entrypoint, own container)
+
+**Libraries:** —
+
+**Note:** FFmpeg is installed in `Dockerfile.dev`, shared by the API and the worker, because the worker tests run inside `nestjs-api`. The worker waits for `npm install` to finish on a fresh clone.
 
 ---
 
@@ -168,7 +184,11 @@ _Fixed inputs (not open decisions):_ the object storage is S3-compatible, MinIO 
 
 **Recommendation:** **Option A (direct calls over a presigned URL)** — Processing time stops depending on file size in the common case and the worker needs no large disk. The frame is taken at 10% of the duration, which avoids black opening frames, and scaled to at most 1280 pixels wide. A file with no video stream or that `ffprobe` cannot read is a permanent failure (TD-06). WebM files recorded by browsers may carry no duration in the header; for those the worker reads the packets once, without decoding, to measure it.
 
-**Decision:** _[pending]_
+**Decision:** A (Call `ffprobe` and `ffmpeg` directly over a presigned URL)
+
+**Libraries:** — (system binaries `ffmpeg` and `ffprobe` from Debian 12, version 5.1)
+
+**Note:** Accepted types: `video/mp4`, `video/quicktime`, `video/webm`, `video/x-matroska` and `video/x-msvideo`.
 
 ---
 
@@ -199,7 +219,9 @@ _Fixed inputs (not open decisions):_ the object storage is S3-compatible, MinIO 
 
 **Recommendation:** **Option A (conditional updates, retries, reconciliation)** — It covers the four failures with the tools already chosen in TD-01. The outbox gives the same final guarantee at a higher cost. `error` is final in this phase: the owner sees the reason and uploads again, as a new video.
 
-**Decision:** _[pending]_
+**Decision:** A (Status column with conditional updates, queue retries and a reconciliation job)
+
+**Libraries:** `bullmq@^6.9.2`
 
 ---
 
@@ -228,7 +250,9 @@ _Fixed inputs (not open decisions):_ the object storage is S3-compatible, MinIO 
 
 **Recommendation:** **Option A (random identifier)** — Short, stable and guaranteed by the database. The address is `GET /videos/{public_id}` and the API returns it ready to use in the `url` field. The internal UUID is not exposed.
 
-**Decision:** _[pending]_
+**Decision:** A (Random 11-character identifier)
+
+**Libraries:** —
 
 ---
 
@@ -259,7 +283,11 @@ _Fixed inputs (not open decisions):_ the object storage is S3-compatible, MinIO 
 
 **Recommendation:** **Option A (redirect to a presigned URL)** — It gives real `206` streaming with no load on the API and follows the diagram. URLs last six hours, enough for a long session, because a player keeps using the redirected address for later ranges. Browser playback depends on the codec of the original file.
 
-**Decision:** _[pending]_
+**Decision:** A (Stable API route that redirects to a presigned GET URL)
+
+**Libraries:** `@aws-sdk/s3-request-presigner@^3.1197.0`
+
+**Note:** Until Phase 04 adds visibility, a `ready` video is available to anyone who has its URL. Any other status answers 404 on the public routes.
 
 ---
 
@@ -267,11 +295,11 @@ _Fixed inputs (not open decisions):_ the object storage is S3-compatible, MinIO 
 
 | ID | Scope | Decision | Recommendation | Choice |
 |----|-------|----------|----------------|--------|
-| TD-01 | Backend | Job Queue Technology | BullMQ + Redis | _[pending]_ |
-| TD-02 | Cross-layer | Upload Strategy for Files up to 10 GB | Presigned multipart driven by the API | _[pending]_ |
-| TD-03 | Backend | Object Storage Organisation and Endpoints | One private bucket, internal and public endpoints | _[pending]_ |
-| TD-04 | Backend | Worker Execution Model | Same codebase, own container | _[pending]_ |
-| TD-05 | Backend | Metadata and Thumbnail Extraction | Direct `ffprobe`/`ffmpeg` over a presigned URL | _[pending]_ |
-| TD-06 | Backend | Status Lifecycle, Retry and Failure Handling | Conditional updates, queue retries, reconciliation | _[pending]_ |
-| TD-07 | Cross-layer | Unique Video URL | Random 11-character identifier | _[pending]_ |
-| TD-08 | Cross-layer | Streaming and Download Delivery | Redirect to a presigned URL | _[pending]_ |
+| TD-01 | Backend | Job Queue Technology | BullMQ + Redis | A (BullMQ + Redis) |
+| TD-02 | Cross-layer | Upload Strategy for Files up to 10 GB | Presigned multipart driven by the API | A (Presigned S3 multipart upload, driven by the API) |
+| TD-03 | Backend | Object Storage Organisation and Endpoints | One private bucket, internal and public endpoints | A (One private bucket, separate internal and public endpoints) |
+| TD-04 | Backend | Worker Execution Model | Same codebase, own container | A (Same codebase, second entrypoint, own container) |
+| TD-05 | Backend | Metadata and Thumbnail Extraction | Direct `ffprobe`/`ffmpeg` over a presigned URL | A (Call `ffprobe` and `ffmpeg` directly over a presigned URL) |
+| TD-06 | Backend | Status Lifecycle, Retry and Failure Handling | Conditional updates, queue retries, reconciliation | A (Status column with conditional updates, queue retries and a reconciliation job) |
+| TD-07 | Cross-layer | Unique Video URL | Random 11-character identifier | A (Random 11-character identifier) |
+| TD-08 | Cross-layer | Streaming and Download Delivery | Redirect to a presigned URL | A (Stable API route that redirects to a presigned GET URL) |
