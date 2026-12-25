@@ -14,7 +14,7 @@ Then verify each infrastructure service is actually ready to accept connections 
 
 - **PostgreSQL:** `docker compose exec db pg_isready -U streamtube` — expect `accepting connections`
 - **Redis:** `docker compose exec redis redis-cli ping` — expect `PONG`
-- **MinIO:** `docker compose exec minio mc ready local` — expect `The cluster is ready`
+- **MinIO:** `docker compose exec minio mc ready local` — expect `The cluster 'local' is ready`
 - **Video worker:** `docker compose logs video-worker` — prints `Waiting for npm install` until the dependencies exist, then starts by itself
 
 Only start the NestJS dev server (`npm run start:dev`) when the user **explicitly** asks to run the application — never as part of "start the environment".
