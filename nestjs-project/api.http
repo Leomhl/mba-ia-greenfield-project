@@ -13,6 +13,7 @@
 # Tokens obtidos via e-mail — preencher manualmente após consultar http://localhost:8025
 @confirmationToken = <token do e-mail de confirmacao>
 @resetToken = <token do e-mail de reset>
+@videoId = cole-o-id-do-video-aqui
 
 
 ###
@@ -118,3 +119,71 @@ Content-Type: {{contentType}}
   "token": "{{resetToken}}",
   "new_password": "new-password123"
 }
+
+
+###
+# ─────────────────────────────────────────────
+# VÍDEOS — UPLOAD (dono do canal)
+# ─────────────────────────────────────────────
+
+### 10. Iniciar upload — cria o rascunho e devolve o tamanho das partes
+# size_bytes deve ser o tamanho exato do arquivo (máximo 10737418240, 10 GiB)
+# Copie o id da resposta para @videoId
+POST {{baseUrl}}/videos
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{
+  "filename": "Minha viagem.mp4",
+  "content_type": "video/mp4",
+  "size_bytes": 104857600
+}
+
+
+### 11. Assinar partes — devolve uma URL por parte, válida por 1 hora
+# Envie cada parte direto ao storage, com exatamente size_bytes bytes:
+#   curl -X PUT --data-binary @parte1 "<url>"
+POST {{baseUrl}}/videos/{{videoId}}/upload/parts
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{
+  "part_numbers": [1, 2]
+}
+
+
+### 12. Progresso do upload — partes já guardadas, para retomar um envio
+GET {{baseUrl}}/videos/{{videoId}}/upload
+Authorization: Bearer {{accessToken}}
+
+
+### 13. Concluir upload — monta o arquivo e publica o processamento
+POST {{baseUrl}}/videos/{{videoId}}/upload/complete
+Authorization: Bearer {{accessToken}}
+
+
+### 14. Status do processamento — draft, processing, ready ou error
+GET {{baseUrl}}/videos/{{videoId}}/status
+Authorization: Bearer {{accessToken}}
+
+
+###
+# ─────────────────────────────────────────────
+# VÍDEOS — PÚBLICO (somente vídeos em ready)
+# ─────────────────────────────────────────────
+
+### 15. Dados do vídeo
+GET {{baseUrl}}/videos/{{videoId}}
+
+
+### 16. Streaming — redireciona ao storage, que responde 206
+GET {{baseUrl}}/videos/{{videoId}}/stream
+Range: bytes=0-1048575
+
+
+### 17. Download do arquivo original
+GET {{baseUrl}}/videos/{{videoId}}/download
+
+
+### 18. Miniatura (JPEG)
+GET {{baseUrl}}/videos/{{videoId}}/thumbnail

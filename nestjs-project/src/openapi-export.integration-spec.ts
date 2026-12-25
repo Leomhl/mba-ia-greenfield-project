@@ -110,6 +110,57 @@ describe('exportSpec (integration)', () => {
     }
   });
 
+  it('documents the nine videos operations, with a token only on the owner routes', () => {
+    const paths = document.paths as Record<
+      string,
+      Record<string, { summary: string; security?: object[] }>
+    >;
+    const operations = Object.entries(paths)
+      .filter(([path]) => path.startsWith('/videos'))
+      .flatMap(([path, methods]) =>
+        Object.entries(methods).map(([method, operation]) => ({
+          route: `${method.toUpperCase()} ${path}`,
+          ...operation,
+        })),
+      );
+    const isProtected = (operation: { security?: object[] }) =>
+      !!operation.security?.some((item) => 'access-token' in item);
+
+    expect(operations.every((operation) => operation.summary)).toBe(true);
+    expect(
+      operations.filter(isProtected).map((operation) => operation.route),
+    ).toEqual([
+      'POST /videos',
+      'GET /videos/{publicId}/upload',
+      'POST /videos/{publicId}/upload/parts',
+      'POST /videos/{publicId}/upload/complete',
+      'GET /videos/{publicId}/status',
+    ]);
+    expect(
+      operations
+        .filter((operation) => !isProtected(operation))
+        .map((operation) => operation.route),
+    ).toEqual([
+      'GET /videos/{publicId}',
+      'GET /videos/{publicId}/stream',
+      'GET /videos/{publicId}/download',
+      'GET /videos/{publicId}/thumbnail',
+    ]);
+  });
+
+  it('documents the body that starts an upload, with the 10 GiB limit', () => {
+    const { schemas } = document.components as {
+      schemas: Record<
+        string,
+        { required: string[]; properties: Record<string, object> }
+      >;
+    };
+    const { required, properties } = schemas['CreateVideoDto'];
+
+    expect(required).toEqual(['filename', 'content_type', 'size_bytes']);
+    expect(properties['size_bytes']).toMatchObject({ maximum: 10737418240 });
+  });
+
   it('all auth endpoints have a non-empty summary', () => {
     const paths = document.paths as Record<
       string,
