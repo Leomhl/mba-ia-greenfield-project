@@ -17,6 +17,35 @@ services:
       minio:
         condition: service_healthy
 
+  video-worker:
+    # Same image and code as the API, with another entrypoint and no port
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    # On a fresh clone the dependencies are installed after the containers start
+    command:
+      - sh
+      - -c
+      - |
+        until [ -f node_modules/.package-lock.json ]; do
+          echo "Waiting for npm install"
+          sleep 5
+        done
+        exec npm run start:worker
+    init: true
+    restart: unless-stopped
+    # Time for the job in progress to finish
+    stop_grace_period: 1m
+    volumes:
+      - .:/home/node/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
   db:
     image: postgres:17
     ports:
