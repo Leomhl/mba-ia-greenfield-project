@@ -339,12 +339,12 @@ describe('VideosService (integration)', () => {
       const { id } = await startUpload(10);
 
       for (const call of [
-        service.getUploadProgress(other.id, id),
-        service.signUploadParts(other.id, id, [1]),
-        service.completeUpload(other.id, id),
-        service.getStatus(other.id, id),
+        () => service.getUploadProgress(other.id, id),
+        () => service.signUploadParts(other.id, id, [1]),
+        () => service.completeUpload(other.id, id),
+        () => service.getStatus(other.id, id),
       ]) {
-        await expect(call).rejects.toThrow(VideoAccessDeniedException);
+        await expect(call()).rejects.toThrow(VideoAccessDeniedException);
       }
     });
 
@@ -368,12 +368,12 @@ describe('VideosService (integration)', () => {
         });
 
         for (const call of [
-          service.getReadyVideo(public_id),
-          service.getStreamUrl(public_id),
-          service.getDownloadUrl(public_id),
-          service.getThumbnailUrl(public_id),
+          () => service.getReadyVideo(public_id),
+          () => service.getStreamUrl(public_id),
+          () => service.getDownloadUrl(public_id),
+          () => service.getThumbnailUrl(public_id),
         ]) {
-          await expect(call).rejects.toThrow(VideoNotFoundException);
+          await expect(call()).rejects.toThrow(VideoNotFoundException);
         }
       },
     );

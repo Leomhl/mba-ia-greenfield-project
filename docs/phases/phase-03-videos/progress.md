@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
-**Status:** in_progress
-**SIs:** 9/11 completed
+**Status:** completed
+**SIs:** 11/11 completed
 
 ### SI-03.1 — Infrastructure, Configuration and Test Environment
 - **Status:** completed
@@ -57,3 +57,19 @@
 - **Tests:** 2/2 passing (worker.module.integration-spec.ts)
 - **Observations:**
   - The container runs `ts-node`, like the other scripts of the project, because the development image has no build step.
+
+### SI-03.10 — Status, Video Page Data, Streaming, Download and Thumbnail
+- **Status:** completed
+- **Tests:** 38/38 e2e tests passing (videos.e2e-spec.ts, video-processing.e2e-spec.ts), plus videos.service.integration-spec.ts and content-disposition.util.spec.ts
+- **Observations:**
+  - Checked by hand from the host, outside the Docker network, with the URLs exactly as the API returned them: a 95 MB file uploaded in 2 parts, processed, streamed with 206, downloaded with an accented name, and its thumbnail.
+  - A file of exactly 10,737,418,240 bytes was uploaded in 160 parts in 169 seconds and became `ready`; one byte more was refused with 400. The file was a 30-second MP4 completed with an empty `free` box, not 10 GiB of footage.
+  - With Redis stopped, the completion answered 202 in 3 seconds, and the video became `ready` after Redis returned. With the worker killed during a job, the video became `ready` 72 seconds after the worker started again.
+
+### SI-03.11 — API Contract and Project Documentation
+- **Status:** completed
+- **Tests:** passing (openapi-export.integration-spec.ts). Full suite, two runs in a row: 269/269 unit and integration, 90/90 e2e; `tsc` and lint clean
+- **Observations:**
+  - The first full run failed in two test files. The migration test dropped related tables in parallel, which can deadlock; it now uses one statement. A test of `VideosService` created rejected promises before awaiting them. Both were defects of the tests.
+  - `openapi:export` runs through `ts-node`, without the Swagger plugin, so request bodies that rely on the plugin are exported empty. This already happens with the auth DTOs. The videos DTOs declare `@ApiProperty` and are complete. Fixing the auth ones is a separate task.
+  - `next-frontend/` keeps its own copy of `openapi.json`, which does not have the videos routes. It must be updated when the frontend of the videos is built.

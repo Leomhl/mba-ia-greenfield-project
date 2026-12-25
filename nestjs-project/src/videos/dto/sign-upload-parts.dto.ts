@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -9,7 +10,13 @@ import {
 import { MAX_PARTS_PER_SIGN_REQUEST } from '../videos.constants';
 
 export class SignUploadPartsDto {
-  /** Numbers of the parts to send, starting at 1. */
+  @ApiProperty({
+    type: [Number],
+    description: 'Numbers of the parts to send, starting at 1',
+    example: [1, 2, 3],
+    minItems: 1,
+    maxItems: MAX_PARTS_PER_SIGN_REQUEST,
+  })
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(MAX_PARTS_PER_SIGN_REQUEST)

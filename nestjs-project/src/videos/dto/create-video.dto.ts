@@ -1,3 +1,4 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsIn,
   IsInt,
@@ -18,23 +19,38 @@ import {
 const PRINTABLE_TEXT = /^(?=.*\S)[^\p{Cc}]+$/u;
 
 export class CreateVideoDto {
-  /** Original file name, used in the download. */
+  @ApiProperty({
+    description: 'Original file name, used in the download',
+    example: 'My trip.mp4',
+    maxLength: 255,
+  })
   @IsString()
   @MaxLength(255)
   @Matches(PRINTABLE_TEXT)
   filename: string;
 
-  /** MIME type of the file. */
+  @ApiProperty({ enum: VIDEO_CONTENT_TYPES, example: 'video/mp4' })
   @IsIn(VIDEO_CONTENT_TYPES)
   content_type: string;
 
-  /** Exact size of the file, up to 10 GiB. */
+  @ApiProperty({
+    type: 'integer',
+    format: 'int64',
+    description: 'Exact size of the file, up to 10 GiB',
+    example: 104857600,
+    minimum: 1,
+    maximum: MAX_VIDEO_SIZE_BYTES,
+  })
   @IsInt()
   @Min(1)
   @Max(MAX_VIDEO_SIZE_BYTES)
   size_bytes: number;
 
-  /** Defaults to the file name without its extension. */
+  @ApiPropertyOptional({
+    description: 'Defaults to the file name without its extension',
+    example: 'My first video',
+    maxLength: TITLE_MAX_LENGTH,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(TITLE_MAX_LENGTH)
