@@ -2,23 +2,23 @@
 libs:
   "@nestjs/bullmq":
     version: "^11.0.5"
-    context7_id: null
+    context7_id: "/nestjs/docs.nestjs.com"
     fetched_at: "2026-12-25T18:38:44-03:00"
   bullmq:
     version: "^6.9.2"
-    context7_id: null
+    context7_id: "/taskforcesh/bullmq/v6.3.11"
     fetched_at: "2026-12-25T18:38:44-03:00"
   ioredis:
     version: "^5.11.1"
-    context7_id: null
+    context7_id: "/redis/ioredis/v5.11.1"
     fetched_at: "2026-12-25T18:38:44-03:00"
   "@aws-sdk/client-s3":
     version: "^3.1197.0"
-    context7_id: null
+    context7_id: "/aws/aws-sdk-js-v3"
     fetched_at: "2026-12-25T18:38:44-03:00"
   "@aws-sdk/s3-request-presigner":
     version: "^3.1197.0"
-    context7_id: null
+    context7_id: "/aws/aws-sdk-js-v3"
     fetched_at: "2026-12-25T18:38:44-03:00"
 sources_mtime:
   docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-25T18:38:05-03:00"
@@ -28,7 +28,9 @@ sources_mtime:
 
 Distilled docs for the libraries decided in this phase.
 
-**Source used:** the Context7 MCP server was not available in the session that produced this file (`.mcp.json` declares only the Postgres server), so `context7_id` is `null`. The content comes from the official documentation of each project, read directly at the addresses listed below, and was checked against the source code of the exact versions, installed from npm.
+**Source used:** Context7, through its public HTTP API (`https://context7.com/api/v1`), because the session that produced this file had no Context7 MCP tool (`.mcp.json` declares only the Postgres server). The pages of the official documentation listed in each section complete it. Behaviour that the code depends on was checked in the source of the exact versions, installed from npm.
+
+**Version gap:** the newest BullMQ tag indexed by Context7 is v6.3.11 and the project installs 6.9.2, same major. The points used here (job ids, attempts, `UnrecoverableError`, `failed` event, job schedulers) were confirmed in the current official documentation and in the 6.9.2 source.
 
 ## @nestjs/bullmq
 
