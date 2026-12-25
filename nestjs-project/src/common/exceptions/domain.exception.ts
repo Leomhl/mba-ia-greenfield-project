@@ -48,3 +48,61 @@ export class TokenReuseDetectedException extends DomainException {
     );
   }
 }
+
+export class ChannelNotFoundException extends DomainException {
+  constructor() {
+    super('CHANNEL_NOT_FOUND', 404, 'The user has no channel');
+  }
+}
+
+export class VideoNotFoundException extends DomainException {
+  constructor() {
+    super('VIDEO_NOT_FOUND', 404, 'Video not found');
+  }
+}
+
+export class VideoAccessDeniedException extends DomainException {
+  constructor() {
+    super('VIDEO_ACCESS_DENIED', 403, 'The video belongs to another channel');
+  }
+}
+
+export class VideoPartOutOfRangeException extends DomainException {
+  constructor(totalParts: number) {
+    super(
+      'VIDEO_PART_OUT_OF_RANGE',
+      400,
+      `Part numbers go from 1 to ${totalParts}`,
+    );
+  }
+}
+
+export class VideoUploadClosedException extends DomainException {
+  constructor() {
+    super(
+      'VIDEO_UPLOAD_CLOSED',
+      409,
+      'The upload of this video was already completed',
+    );
+  }
+}
+
+export class VideoUploadIncompleteException extends DomainException {
+  constructor() {
+    super(
+      'VIDEO_UPLOAD_INCOMPLETE',
+      409,
+      'There are parts of the video that were not uploaded',
+    );
+  }
+}
+
+export class VideoUploadExpiredException extends DomainException {
+  constructor() {
+    super(
+      'VIDEO_UPLOAD_EXPIRED',
+      410,
+      'The upload has expired, start a new one',
+    );
+  }
+}
