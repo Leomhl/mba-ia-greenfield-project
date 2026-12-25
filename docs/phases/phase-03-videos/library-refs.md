@@ -78,7 +78,7 @@ export class VideoProcessingProcessor extends WorkerHost {
 **Source:** [Multipart upload limits](https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html), [Uploading objects](https://docs.aws.amazon.com/AmazonS3/latest/userguide/upload-objects.html), [SDK checksum changes](https://github.com/aws/aws-sdk-js-v3/issues/6810). Maps to `phase-03-videos/TD-02` and `phase-03-videos/TD-03`.
 
 - Limits: parts from 5 MiB to 5 GiB (no minimum for the last one), at most 10,000 parts, 1,000 parts per `ListParts` page. A single PUT stops at 5 GB.
-- `paginateListParts` walks all pages.
+- `paginateListParts` walks all pages, but it stops only when the marker is empty. MinIO sends `NextPartNumberMarker: "0"` with `IsTruncated: false` in the last page, so the loop must also stop when `IsTruncated` is false (found while testing SI-03.2).
 - MinIO needs `forcePathStyle: true` and an explicit `endpoint`.
 - Since v3.729 the SDK adds a CRC32 checksum by default. In a presigned `UploadPart` it is computed over an empty body, because the bytes are not known at signing time. The client is created with `requestChecksumCalculation: 'WHEN_REQUIRED'` to keep it out of the URL.
 
