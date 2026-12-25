@@ -64,7 +64,7 @@ export class VideoProcessingProcessor extends WorkerHost {
 - The `failed` event fires on every failed attempt. `job.finishedOn` is only set when no attempt is left (checked in `classes/job.js`, `moveToFailed`).
 - A job whose worker died goes back to waiting after about 30 seconds. The processor must therefore be idempotent.
 - `queue.upsertJobScheduler(id, { every }, { name })` creates or updates a repeating job. It is safe to call on every start.
-- Redis needs `maxmemory-policy noeviction` and AOF persistence. Producers should fail fast (`enableOfflineQueue: false`), workers should wait and reconnect.
+- Redis needs `maxmemory-policy noeviction` and AOF persistence. The documentation suggests `enableOfflineQueue: false` for producers. The producer of this project limits the wait to 3 seconds instead, which gives the same quick failure without a second connection configuration for the worker.
 
 ## ioredis
 

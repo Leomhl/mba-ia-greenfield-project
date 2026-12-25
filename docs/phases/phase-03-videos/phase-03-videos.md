@@ -4,10 +4,10 @@ name: phase-03-videos
 test_specs_aware: true
 sources_mtime:
   docs/project-plan.md: "2026-12-25T18:13:26-03:00"
-  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-25T18:38:05-03:00"
-  docs/phases/phase-03-videos/context.md: "2026-12-25T18:38:05-03:00"
-  docs/phases/phase-03-videos/validation.md: "2026-12-25T18:38:45-03:00"
-  docs/phases/phase-03-videos/library-refs.md: "2026-12-25T18:39:26-03:00"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-25T18:49:59-03:00"
+  docs/phases/phase-03-videos/context.md: "2026-12-25T18:49:59-03:00"
+  docs/phases/phase-03-videos/validation.md: "2026-12-25T18:49:59-03:00"
+  docs/phases/phase-03-videos/library-refs.md: "2026-12-25T18:49:59-03:00"
   docs/phases/phase-02-auth/context.md: "2026-12-25T18:14:48-03:00"
 ---
 
@@ -23,7 +23,7 @@ Deliver video upload of files up to 10 GB straight to the object storage, automa
 
 ### SI-03.1 — Infrastructure, Configuration and Test Environment
 
-**Description:** Add the queue and the object storage to Docker Compose, install FFmpeg in the shared image, declare the new configuration namespaces, and make the test commands safe to run with the shared services.
+**Description:** Add the queue and the object storage to Docker Compose, install FFmpeg in the shared image, declare the new configuration namespaces, and isolate the tests from the live worker.
 
 **Technical actions:**
 
@@ -31,7 +31,6 @@ Deliver video upload of files up to 10 GB straight to the object storage, automa
 2. Install `@nestjs/bullmq@^11.0.5`, `bullmq@^6.9.2`, `ioredis@^5.11.1`, `@aws-sdk/client-s3@^3.1197.0` and `@aws-sdk/s3-request-presigner@^3.1197.0`.
 3. Create `src/config/storage.config.ts`, `src/config/queue.config.ts` and `src/config/videos.config.ts` with `registerAs`; extend `src/config/env.validation.ts` and `.env.example`. The upload part size only accepts values from 5 MiB to 5 GiB, the limits of S3 (`phase-03-videos/TD-02`).
 4. Create `src/test/setup-env.ts`, loaded by both Jest configurations before `dotenv/config`, which gives the tests their own queue prefix and bucket (`phase-03-videos/TD-01`).
-5. Set `maxWorkers: 1` and a 30-second `testTimeout` in both Jest configurations, because the suites share one database and the acceptance command is a plain `npm test`.
 
 **Tests:**
 
@@ -47,7 +46,7 @@ Deliver video upload of files up to 10 GB straight to the object storage, automa
 - `ffmpeg -version` and `ffprobe -version` work inside `nestjs-api`
 - Validation fails when `S3_ACCESS_KEY_ID` or `S3_SECRET_ACCESS_KEY` is missing
 - Validation fails when `VIDEO_UPLOAD_PART_SIZE_BYTES` is below 5 MiB or above 5 GiB
-- `npm test`, with no flags, runs the suites one at a time
+- The tests use a queue prefix and a bucket different from the ones of the running services
 
 ---
 
@@ -90,7 +89,7 @@ Deliver video upload of files up to 10 GB straight to the object storage, automa
 1. Create `src/videos/entities/video.entity.ts` with the columns of the Data Model and the `VideoStatus` enum (`phase-03-videos/TD-06`, `phase-03-videos/TD-07`). Define `@ManyToOne` to `Channel` and `@OneToMany` on `Channel`.
 2. Generate the `CreateVideos` migration with the TypeORM CLI.
 3. Update the shared test helpers and the entity lists of the existing suites to include `Video`.
-4. Extend the migration test to the new table, and drop the enum types in its setup: today it fails on a database that is already migrated.
+4. Extend the migration test to the new table and its enum type.
 
 **Tests:**
 
@@ -182,8 +181,8 @@ Deliver video upload of files up to 10 GB straight to the object storage, automa
 
 **Technical actions:**
 
-1. Create `src/queue/queue.module.ts` with the Redis connection, the prefix and the `video-processing` queue (`phase-03-videos/TD-01`).
-2. Create `src/videos/video-processing.producer.ts`, which adds the job with the video id as `jobId`, three attempts and exponential backoff (`phase-03-videos/TD-06`).
+1. Create `src/queue/queue.module.ts`, shared by API and worker, with the Redis connection, the prefix and the `video-processing` queue (`phase-03-videos/TD-01`).
+2. Create `src/queue/video-processing.producer.ts`, which adds the job with the video id as `jobId`, three attempts and exponential backoff (`phase-03-videos/TD-06`).
 3. Create `VideosService.completeUpload`: check number and size of the stored parts, complete the multipart upload, check the final object size, update `draft` to `processing` conditionally and publish the job (`phase-03-videos/TD-02`, `phase-03-videos/TD-06`).
 4. Make the call repeatable: if the storage already completed the upload but the database did not change, the next call finishes the work.
 5. If the publish fails, log it and keep the video in `processing`; the reconciliation of SI-03.8 publishes it later.
@@ -192,7 +191,7 @@ Deliver video upload of files up to 10 GB straight to the object storage, automa
 
 | Artifact | Layer | Test file |
 |----------|-------|-----------|
-| Video processing producer | Integration | `src/videos/video-processing.producer.integration-spec.ts` |
+| Video processing producer | Integration | `src/queue/video-processing.producer.integration-spec.ts` |
 | VideosService | Integration | `src/videos/videos.service.integration-spec.ts` |
 | VideosModule | Integration | `src/videos/videos.module.integration-spec.ts` |
 | VideosController | E2E | `test/videos.e2e-spec.ts` |
@@ -205,7 +204,7 @@ Deliver video upload of files up to 10 GB straight to the object storage, automa
 - With a missing part, the answer is 409 `VIDEO_UPLOAD_INCOMPLETE` and the video stays `draft`
 - Calling it twice returns 202 both times and leaves one job
 - An upload discarded by the storage returns 410 `VIDEO_UPLOAD_EXPIRED`
-- With the queue down, the answer is 202 and the row is `processing`
+- With the queue unreachable, the publish gives up after 3 seconds, the answer is 202 and the row is `processing`
 
 ---
 
@@ -276,7 +275,7 @@ Deliver video upload of files up to 10 GB straight to the object storage, automa
 
 **Technical actions:**
 
-1. Extract the TypeORM options of `AppModule` to `src/database/typeorm-options.ts`, so that API and worker share the connection settings.
+1. Extract the options of `ConfigModule` and TypeORM from `AppModule` to `src/config/config-module.options.ts` and `src/database/typeorm-options.ts`, so that API and worker share them.
 2. Create `src/worker.module.ts` and `src/worker.ts`, a Nest application context without HTTP and with shutdown hooks (`phase-03-videos/TD-04`).
 3. Add the `start:worker` script and the `video-worker` service in `compose.yaml`, which waits for the installation of the dependencies and restarts on failure (`phase-03-videos/TD-04`).
 
