@@ -1,64 +1,81 @@
 ---
 kind: phase
 name: phase-03-videos
-status: dirty
-issue_count: 17
+status: clean
+issue_count: 0
 sources_mtime:
-  docs/phases/phase-03-videos/context.md: "2026-12-25T18:30:27-03:00"
-  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-25T18:29:42-03:00"
+  docs/phases/phase-03-videos/context.md: "2026-12-25T18:38:05-03:00"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-25T18:38:05-03:00"
   docs/project-plan.md: "2026-12-25T18:13:26-03:00"
 issues:
   - id: AMB-1
-    status: open
+    status: resolved
     summary: "\"10GB\" does not say decimal or binary, so the byte limit is undefined"
+    resolved_by: phase-03-videos/TD-02
   - id: AMB-2
-    status: open
+    status: resolved
     summary: "Who can watch a video before Phase 04 delivers visibility and publication"
+    resolved_by: clarification
   - id: AMB-3
-    status: open
+    status: resolved
     summary: "Accepted video formats are not defined"
+    resolved_by: phase-03-videos/TD-05
   - id: DG-1
-    status: open
+    status: resolved
     summary: "The official MinIO images can no longer be pulled"
+    resolved_by: phase-03-videos/TD-03
   - id: DG-2
-    status: open
+    status: resolved
     summary: "FFmpeg is missing from the image where the tests run"
+    resolved_by: phase-03-videos/TD-04
   - id: DG-3
-    status: open
+    status: resolved
     summary: "On a fresh clone the worker container starts before the dependencies are installed"
+    resolved_by: phase-03-videos/TD-04
   - id: ICC-1
-    status: open
+    status: resolved
     summary: "The global rate limit of 10 requests per minute blocks normal use of the video routes"
+    resolved_by: clarification
   - id: ICC-2
-    status: open
+    status: resolved
     summary: "The presigned URL needs a host that the \"never localhost\" rule forbids"
+    resolved_by: phase-03-videos/TD-03
   - id: ICC-3
-    status: open
+    status: resolved
     summary: "Tests share services with the live worker, which would consume their jobs"
+    resolved_by: phase-03-videos/TD-01
   - id: OQ-1
-    status: open
+    status: resolved
     summary: "phase-03-videos/TD-01 pending — Job Queue Technology"
+    resolved_by: phase-03-videos/TD-01
   - id: OQ-2
-    status: open
+    status: resolved
     summary: "phase-03-videos/TD-02 pending — Upload Strategy for Files up to 10 GB"
+    resolved_by: phase-03-videos/TD-02
   - id: OQ-3
-    status: open
+    status: resolved
     summary: "phase-03-videos/TD-03 pending — Object Storage Organisation and Endpoints"
+    resolved_by: phase-03-videos/TD-03
   - id: OQ-4
-    status: open
+    status: resolved
     summary: "phase-03-videos/TD-04 pending — Worker Execution Model"
+    resolved_by: phase-03-videos/TD-04
   - id: OQ-5
-    status: open
+    status: resolved
     summary: "phase-03-videos/TD-05 pending — Metadata and Thumbnail Extraction"
+    resolved_by: phase-03-videos/TD-05
   - id: OQ-6
-    status: open
+    status: resolved
     summary: "phase-03-videos/TD-06 pending — Status Lifecycle, Retry and Failure Handling"
+    resolved_by: phase-03-videos/TD-06
   - id: OQ-7
-    status: open
+    status: resolved
     summary: "phase-03-videos/TD-07 pending — Unique Video URL"
+    resolved_by: phase-03-videos/TD-07
   - id: OQ-8
-    status: open
+    status: resolved
     summary: "phase-03-videos/TD-08 pending — Streaming and Download Delivery"
+    resolved_by: phase-03-videos/TD-08
 advisories: []
 ---
 
@@ -72,9 +89,7 @@ _None._
 
 ### Ambiguities
 
-- **AMB-1** — The capability says "até 10GB". 10 GB is 10,000,000,000 bytes and 10 GiB is 10,737,418,240 bytes. The API needs one number for validation and error messages.
-- **AMB-2** — Phase 04 owns "público ou unlisted" and "rascunho → publicação". Phase 03 must already deliver streaming and download, and the project overview says anonymous users watch freely. The access rule for this phase is not written anywhere.
-- **AMB-3** — No document lists the formats the platform accepts. Without a list, the upload accepts any file and the failure only appears in the worker.
+_None._
 
 ### Missing Decisions
 
@@ -82,26 +97,15 @@ _None._
 
 ### Dependency Gaps
 
-- **DG-1** — `docker manifest inspect` fails for `minio/minio` ("requested access to the resource is denied") and for `quay.io/minio/minio` ("no such manifest"), checked on 2026-12-25. The upstream repository is archived. Compose needs an image that exists.
-- **DG-2** — `Dockerfile.dev` installs only `procps` and `curl`. Tests run inside `nestjs-api`, and the worker tests need the real binaries.
-- **DG-3** — The project directory is bind-mounted and `npm install` is run by hand after `docker compose up -d`. A worker that starts immediately finds no `node_modules` and exits.
+_None._
 
 ### Inherited Constraint Conflicts
 
-- **ICC-1** — `phase-02-auth/TD-08` registers `ThrottlerGuard` globally. A player opening a video, a client polling the status or signing parts of a large file passes 10 requests in a minute.
-- **ICC-2** — The root `CLAUDE.md` requires Compose service names for every service host. A URL signed for `minio` cannot be opened by a browser on the host machine.
-- **ICC-3** — Tests run against the Compose services. With the worker always running, a job published by a test could be taken by the live worker, outside the control of the test.
+_None._
 
 ### Unresolved Open Questions
 
-- **OQ-1** — `phase-03-videos/TD-01` (Job Queue Technology) has `Decision: _[pending]_`. The plan cannot be built without it.
-- **OQ-2** — `phase-03-videos/TD-02` (Upload Strategy for Files up to 10 GB) has `Decision: _[pending]_`. The plan cannot be built without it.
-- **OQ-3** — `phase-03-videos/TD-03` (Object Storage Organisation and Endpoints) has `Decision: _[pending]_`. The plan cannot be built without it.
-- **OQ-4** — `phase-03-videos/TD-04` (Worker Execution Model) has `Decision: _[pending]_`. The plan cannot be built without it.
-- **OQ-5** — `phase-03-videos/TD-05` (Metadata and Thumbnail Extraction) has `Decision: _[pending]_`. The plan cannot be built without it.
-- **OQ-6** — `phase-03-videos/TD-06` (Status Lifecycle, Retry and Failure Handling) has `Decision: _[pending]_`. The plan cannot be built without it.
-- **OQ-7** — `phase-03-videos/TD-07` (Unique Video URL) has `Decision: _[pending]_`. The plan cannot be built without it.
-- **OQ-8** — `phase-03-videos/TD-08` (Streaming and Download Delivery) has `Decision: _[pending]_`. The plan cannot be built without it.
+_None._
 
 ### UI Coverage Gaps
 
@@ -109,4 +113,20 @@ _None._
 
 ## Resolved Issues
 
-_No issues resolved yet._
+- **AMB-1** _(resolved_by phase-03-videos/TD-02)_ — "10GB" does not say decimal or binary, so the byte limit is undefined. The limit is 10 GiB (10,737,418,240 bytes). A file of 10 decimal gigabytes also fits, so no reading of the requirement is refused.
+- **AMB-2** _(resolved_by clarification)_ — Who can watch a video before Phase 04 delivers visibility and publication. A `ready` video can be watched and downloaded by anyone who has its URL. In any other status only the channel owner sees it, through the status route; the public routes answer 404. There is no listing route in this phase, so a video is only reachable by its URL.
+- **AMB-3** _(resolved_by phase-03-videos/TD-05)_ — Accepted video formats are not defined. Accepted types: MP4, QuickTime, WebM, Matroska and AVI. The draft route validates the declared type and the worker checks the real container with `ffprobe`.
+- **DG-1** _(resolved_by phase-03-videos/TD-03)_ — The official MinIO images can no longer be pulled. Use `pgsty/minio:RELEASE.2026-08-04T00-00-00Z`, a maintained fork of the same server, with a pinned tag. It ships `mc`, used by the healthcheck. The code only depends on the S3 API.
+- **DG-2** _(resolved_by phase-03-videos/TD-04)_ — FFmpeg is missing from the image where the tests run. `Dockerfile.dev` installs `ffmpeg`, and both services use that image.
+- **DG-3** _(resolved_by phase-03-videos/TD-04)_ — On a fresh clone the worker container starts before the dependencies are installed. The worker command waits for the installation to finish and then starts. The service has a restart policy.
+- **ICC-1** _(resolved_by clarification)_ — The global rate limit of 10 requests per minute blocks normal use of the video routes. The guard stays global. The videos controller raises the limit to 120 requests per minute on owner routes, and the public read routes use `@SkipThrottle()`, as `AppController` already does.
+- **ICC-2** _(resolved_by phase-03-videos/TD-03)_ — The presigned URL needs a host that the "never localhost" rule forbids. `S3_ENDPOINT` follows the rule. `S3_PUBLIC_ENDPOINT` is not a connection between containers: it is the address given to clients outside the network, and it is only used to sign. The exception is written in `CLAUDE.md`.
+- **ICC-3** _(resolved_by phase-03-videos/TD-01)_ — Tests share services with the live worker, which would consume their jobs. Tests use their own queue prefix and their own bucket, set in a Jest setup file. The suites also run with one Jest worker, because they share the database.
+- **OQ-1** _(resolved_by phase-03-videos/TD-01)_ — phase-03-videos/TD-01 pending — Job Queue Technology. Decision **A (BullMQ + Redis)**.
+- **OQ-2** _(resolved_by phase-03-videos/TD-02)_ — phase-03-videos/TD-02 pending — Upload Strategy for Files up to 10 GB. Decision **A (Presigned S3 multipart upload, driven by the API)**.
+- **OQ-3** _(resolved_by phase-03-videos/TD-03)_ — phase-03-videos/TD-03 pending — Object Storage Organisation and Endpoints. Decision **A (One private bucket, separate internal and public endpoints)**.
+- **OQ-4** _(resolved_by phase-03-videos/TD-04)_ — phase-03-videos/TD-04 pending — Worker Execution Model. Decision **A (Same codebase, second entrypoint, own container)**.
+- **OQ-5** _(resolved_by phase-03-videos/TD-05)_ — phase-03-videos/TD-05 pending — Metadata and Thumbnail Extraction. Decision **A (Call `ffprobe` and `ffmpeg` directly over a presigned URL)**.
+- **OQ-6** _(resolved_by phase-03-videos/TD-06)_ — phase-03-videos/TD-06 pending — Status Lifecycle, Retry and Failure Handling. Decision **A (Status column with conditional updates, queue retries and a reconciliation job)**.
+- **OQ-7** _(resolved_by phase-03-videos/TD-07)_ — phase-03-videos/TD-07 pending — Unique Video URL. Decision **A (Random 11-character identifier)**.
+- **OQ-8** _(resolved_by phase-03-videos/TD-08)_ — phase-03-videos/TD-08 pending — Streaming and Download Delivery. Decision **A (Stable API route that redirects to a presigned GET URL)**.
